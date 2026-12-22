@@ -20,7 +20,9 @@ The upper trace shows the first 125 ms. The lower trace uses all 1024 samples wi
 
 Compare 0 and 8 dB. The simulation cycles through the four unit-energy symbols with independent sign decisions on I and Q. Each axis receives Gaussian noise with standard deviation 0.5 × 10^(−Eb/N₀[dB]/20). The fixed seed keeps comparisons reproducible. The plot displays the first 2048 received symbols within the axis limits. The bit error rate uses all 8192 symbols per point.
 
-Export CSV for the full sweep from −4 to 12 dB. A zero count over 16384 bits does not establish a zero error probability.
+Export CSV for the full sweep from −4 to 12 dB. The first two columns retain Eb/N₀ in dB and BER. The remaining columns give the error count, bit count and two-sided 95% Wilson score limits as fractions. The display uses percentages.
+
+Try 12 dB. With zero errors in 16,384 bits the observed BER is 0%, but the upper limit is about 0.02344%. Each interval estimates uncertainty for one noise level assuming independent bit decisions. The sweep reuses the same noise seed across levels, so the 17 rows are correlated.
 
 ## Compare with GNU Octave or MATLAB
 
