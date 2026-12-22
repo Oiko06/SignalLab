@@ -8,6 +8,22 @@ for(const f of [64,960,250]){
 assert.equal(spectrum([1,1,1,1])[0],1)
 assert.equal(spectrum([1,-1,1,-1])[2],1)
 assert.throws(()=>spectrum([1,2,3]))
+// A periodic Hann preserves bin-centred peak amplitude and spreads to both neighbours.
+const tone=f=>Array.from({length:1024},(_,i)=>1.5*Math.sin(2*Math.PI*f*i/1024))
+const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-10,actual+' vs '+expected)
+const samples=Object.freeze(tone(64))
+const hann=spectrum(samples,'hann')
+near(hann[64],1.5)
+near(hann[63],0.75)
+near(hann[65],0.75)
+near(hann[62],0)
+near(spectrum(tone(960),'hann')[64],1.5)
+near(spectrum([1,1,1,1],'hann')[0],1)
+near(spectrum([1,-1,1,-1],'hann')[2],1)
+assert.throws(()=>spectrum(samples,'invalid'))
+const offBin=tone(64.5)
+const distant=a=>Math.max(...a.filter((_,k)=>Math.abs(k-64.5)>5))
+assert.ok(distant(spectrum(offBin,'hann'))<0.05*distant(spectrum(offBin)))
 for(const [db,expected] of [[0,.07865],[4,.0125],[8,.000191]]){
  const measured=simulate(db,65536).ber
  console.log(db,measured)
