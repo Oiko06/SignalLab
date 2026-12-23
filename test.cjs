@@ -24,6 +24,45 @@ assert.throws(()=>spectrum(samples,'invalid'))
 const offBin=tone(64.5)
 const distant=a=>Math.max(...a.filter((_,k)=>Math.abs(k-64.5)>5))
 assert.ok(distant(spectrum(offBin,'hann'))<0.05*distant(spectrum(offBin)))
+// Exercise the embedded UI without a browser or external dependencies.
+{
+ const vm=require('node:vm')
+ const noop=()=>{}
+ const canvas=new Proxy({},{get:()=>noop})
+ const element=()=>({append:noop,replaceChildren:noop,setAttribute:noop,
+  clientWidth:600,clientHeight:193,getContext:()=>canvas})
+ const nodes=Object.fromEntries(Array.from(html.matchAll(/ id="([^"]+)"/g),m=>[m[1],element()]))
+ const selector=nodes.fftWindow
+ selector.value='rectangular'
+ Object.defineProperty(selector,'selectedOptions',{get:()=>[{textContent:selector.value}]})
+ const context=vm.createContext({window:{},devicePixelRatio:1,
+  document:{documentElement:{},getElementById:id=>nodes[id],createElement:element}})
+ for(const [,source] of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))
+  vm.runInContext(source,context)
+ const table=()=>Array.from(vm.runInContext('rows',context))
+ const raw=rows=>rows.map(line=>line.split(',').slice(0,2).join(','))
+ const original=table()
+ nodes.qpsk.onclick()
+ const sweep=table()
+ assert.equal(sweep.length,18)
+ nodes.tone.onclick()
+ selector.value='hann'
+ selector.onchange()
+ const windowed=table()
+ assert.deepEqual(raw(windowed),raw(original))
+ assert.notDeepEqual(windowed,original)
+ nodes.qpsk.onclick()
+ assert.equal(nodes.windowControl.hidden,true)
+ assert.deepEqual(table(),sweep)
+ nodes.lang.onclick()
+ nodes.tone.onclick()
+ assert.equal(nodes.windowControl.hidden,false)
+ assert.equal(selector.value,'hann')
+ assert.deepEqual(table(),windowed)
+ nodes.reset.onclick()
+ assert.equal(selector.value,'rectangular')
+ assert.deepEqual(table(),original)
+}
 for(const [db,expected] of [[0,.07865],[4,.0125],[8,.000191]]){
  const measured=simulate(db,65536).ber
  console.log(db,measured)
