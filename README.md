@@ -12,7 +12,13 @@ An offline, bilingual lab for exploring aliasing and QPSK bit errors. Open **ind
 
 Set noise to zero. Compare 64 Hz and 960 Hz at a fixed sample rate of 1024 Hz. The samples change sign but the amplitude spectrum stays the same. At 512 Hz the zero-phase sine is sampled at its zero crossings.
 
-The upper trace shows the first 125 ms. The lower trace uses all 1024 samples with a rectangular window and a one-sided amplitude normalization. CSV columns 1–2 hold time and samples. Columns 3–4 hold the 513 frequency bins and amplitudes independently.
+The upper trace shows the first 125 ms. The lower trace uses all 1024 samples with the selected FFT window (rectangular by default) and one-sided amplitude normalization. CSV columns 1–2 hold time and samples. Columns 3–4 hold the 513 frequency bins and amplitudes independently.
+
+### Compare the windows
+
+Set amplitude to 1.5, noise to zero and frequency to 64 Hz. Both windows give 1.5 at 64 Hz. With Hann, the bins at 63 and 65 Hz each read 0.75. Now try 64.5 Hz and compare the exported amplitudes at 70 Hz. Hann reduces leakage there at the cost of a wider main lobe. The largest bin can underestimate an off-bin tone.
+
+The periodic Hann weights are w[i] = 0.5 − 0.5 cos(2πi/N). Divide FFT magnitudes by the sum of weights (N/2 for Hann, N for rectangular), then double only interior bins. The time trace and sample column stay unweighted. Hann exports to `spectrum-hann.csv`.
 
 ## Experiment 2 · QPSK over AWGN
 
@@ -26,13 +32,16 @@ Try 12 dB. With zero errors in 16,384 bits the observed BER is 0%, but the upper
 
 ## Compare with GNU Octave or MATLAB
 
-Export the waveform CSV and run this in the download directory. Both peak frequencies should agree for a single tone above the noise floor.
+Export the rectangular waveform CSV and run this in the download directory. Both peak frequencies should agree for a single tone above the noise floor.
 
 ```matlab
 data = dlmread('spectrum.csv', ',', 1, 0);
 x = data(:,2);
 N = length(x);
-amplitude = abs(fft(x)) / N;
+w = ones(N,1);
+% For spectrum-hann.csv, change the filename above and uncomment this line
+% w = 0.5 - 0.5*cos(2*pi*(0:N-1)'/N);
+amplitude = abs(fft(x .* w)) / sum(w);
 amplitude = amplitude(1:N/2+1);
 amplitude(2:end-1) = 2 * amplitude(2:end-1);
 [~, k] = max(amplitude);

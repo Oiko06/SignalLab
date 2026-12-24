@@ -4,7 +4,7 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1220px;padding:0 4vw 32px;background:#0b1119;color:#edf4fc;font:15px/1.5 system-ui,sans-serif}
 header,nav,.row,label{display:flex;align-items:center;justify-content:space-between;gap:10px}header{height:80px;border-bottom:1px solid #293744}b{font-size:21px;letter-spacing:-.7px}b span,output,strong{color:#56e3bf}
-button{color:inherit;background:#182331;border:1px solid #344456;border-radius:8px;padding:9px 14px;cursor:pointer;font:inherit;font-weight:550;font-size:14px}
+select,button{color:inherit;background:#182331;border:1px solid #344456;border-radius:8px;padding:9px 14px;cursor:pointer;font:inherit;font-weight:550;font-size:14px}
 button:hover{border-color:#56e3bf}button[aria-pressed=true]{color:#08231e;background:#56e3bf}
 nav{justify-content:start}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-1.6px;margin:26px 0 2px}p,small{color:#abbbcf}p{margin:0 0 22px}main{display:grid;grid-template-columns:265px 1fr;gap:18px;margin-top:20px}
 aside,article{background:#121c28;border:1px solid #273444;border-radius:15px;padding:21px;min-width:0}section{display:grid;gap:16px;min-width:0}h2{font-size:16px;margin:0}output,small{font:13px monospace}label{margin-top:24px;font-size:14px}input{width:100%;accent-color:#56e3bf;margin:13px 0}hr{border:0;border-top:1px solid #314151;margin:20px 0}
@@ -14,15 +14,27 @@ canvas{display:block;width:100%;height:193px;margin-top:12px}#tip{font-size:14px
 <header><b><span>∿</span> SignalLab</b><nav><button id="lang">Ελληνικά</button><button id="reset">Reset</button></nav></header>
 <h1 id="title"></h1><p id="subtitle"></p>
 <nav><button id="tone">Waveform & FFT</button><button id="qpsk">QPSK</button></nav>
-<main><aside><h2 id="params"></h2><div id="sliders"></div><hr><strong id="metric"></strong><p id="tip"></p><button id="save"></button></aside>
+<main><aside><h2 id="params"></h2><div id="sliders"></div>
+<div id="windowControl">
+ <label for="fftWindow" id="windowLabel"></label>
+ <select id="fftWindow" style="width:100%;margin-top:8px">
+  <option value="rectangular" id="rect"></option>
+  <option value="hann">Hann</option>
+ </select>
+ <p id="windowHint" style="margin:8px 0 0;font-size:13px"></p>
+</div><hr><strong id="metric"></strong><p id="tip"></p><button id="save"></button></aside>
 <section><article><div class="row"><h2 id="a"></h2><small id="an"></small></div><canvas id="topPlot"></canvas></article>
 <article><div class="row"><h2 id="b"></h2><small id="bn"></small></div><canvas id="bottomPlot"></canvas></article></section></main>
 <footer id="foot"></footer>
 <script id="dsp">
-function spectrum(signal){
+function spectrum(signal,windowType='rectangular'){
   const n=signal.length
   if(n<2 || (n & (n-1))) throw Error('Expected a power of two')
-  const x=signal.slice(), y=Array(n).fill(0)
+  if(windowType!=='rectangular' && windowType!=='hann') throw Error('Unknown FFT window')
+  const x=Array.from(signal), y=Array(n).fill(0)
+  // Periodic Hann has coherent gain 1/2. Keep the original trace unweighted.
+  const hann=windowType==='hann', weightSum=hann?n/2:n
+  if(hann) for(let i=0;i<n;i++) x[i]*=0.5-0.5*Math.cos(2*Math.PI*i/n)
   for(let i=1,j=0;i<n;i++){
     let bit=n>>1
     while(j&bit){j^=bit;bit>>=1}
@@ -36,7 +48,7 @@ function spectrum(signal){
       x[b]=x[a]-u;y[b]=y[a]-v;x[a]+=u;y[a]+=v
     }
   }
-  return x.slice(0,n/2+1).map((v,i)=>Math.hypot(v,y[i])*(i===0||i===n/2?1:2)/n)
+  return x.slice(0,n/2+1).map((v,i)=>Math.hypot(v,y[i])*(i===0||i===n/2?1:2)/weightSum)
 }
 function gaussian(){
   let seed=8123
@@ -74,8 +86,12 @@ function layout(){
  put('subtitle',q?tr('Change the bit energy to noise density ratio and watch decision errors appear.','Άλλαξε τον λόγο Eb/N₀ και παρατήρησε τα σφάλματα απόφασης.'):tr('Tune a sinusoid and see how sampling changes its spectrum.','Ρύθμισε ένα ημιτονοειδές σήμα και δες πώς η δειγματοληψία αλλάζει το φάσμα του.'))
  put('params',tr('Parameters','Παράμετροι'));put('tone',tr('Waveform & FFT','Σήμα και FFT'));put('save',tr('Export CSV','Εξαγωγή CSV'))
  for(const id of ['tone','qpsk']) el(id).setAttribute('aria-pressed',String((id==='qpsk')===q))
+ el('windowControl').hidden=q
+ put('windowLabel',tr('FFT window','Παράθυρο FFT'))
+ put('rect',tr('Rectangular','Ορθογώνιο'))
+ put('windowHint',tr('Try 64.5 Hz without noise. Hann reduces distant leakage but widens the peak.','Δοκίμασε 64,5 Hz χωρίς θόρυβο. Το Hann μειώνει τη φασματική διαρροή μακριά από την κορυφή, αλλά την κάνει πλατύτερη.'))
  el('sliders').replaceChildren()
- const settings=[[tr('Frequency','Συχνότητα'),1,1023,1,' Hz'],[tr('Amplitude','Πλάτος'),0.1,2,0.1,''],[tr('Noise σ','Θόρυβος σ'),0,0.5,0.01,''],['Eb/N₀',-4,12,1,' dB']]
+ const settings=[[tr('Frequency','Συχνότητα'),1,1023,0.5,' Hz'],[tr('Amplitude','Πλάτος'),0.1,2,0.1,''],[tr('Noise σ','Θόρυβος σ'),0,0.5,0.01,''],['Eb/N₀',-4,12,1,' dB']]
  for(const i of q?[3]:[0,1,2]){
   const [name,min,max,step,unit]=settings[i],label=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output')
   label.textContent=name;label.htmlFor=input.id='param'+i;label.append(out)
@@ -109,7 +125,7 @@ function plot(id,x0,x1,y0,y1,series,dots=false){
 function draw(){
  const [f,A,s,db]=values
  if(!q){
-  const noise=gaussian(),samples=Array.from({length:1024},(_,i)=>A*Math.sin(2*Math.PI*f*i/1024)+s*noise()),amp=spectrum(samples)
+  const noise=gaussian(),samples=Array.from({length:1024},(_,i)=>A*Math.sin(2*Math.PI*f*i/1024)+s*noise()),amp=spectrum(samples,el('fftWindow').value)
   const peak=Math.max(...amp),alias=Math.min(f,1024-f),lim=Math.ceil(Math.max(...samples.map(Math.abs))*2)/2||1
   put('a',tr('Sampled signal','Δείγματα σήματος'));put('an','t (ms) · 1,024 Hz')
   put('b',tr('Amplitude spectrum','Φάσμα πλάτους'));put('bn','f (Hz) · Δf = 1 Hz')
@@ -118,7 +134,7 @@ function draw(){
   put('metric',tr('FFT peak','Κορυφή FFT')+' · '+(peak<1e-10?'∅':amp.indexOf(peak)+' Hz'))
   put('tip',f===512?tr('At 512 Hz every sample of this zero-phase sine is zero before noise.','Στα 512 Hz όλα τα δείγματα του ημιτόνου μηδενικής φάσης είναι μηδέν πριν προστεθεί θόρυβος.'):f>512?tr('Aliasing folds this tone to ','Λόγω αναδίπλωσης η συχνότητα εμφανίζεται στα ')+alias+' Hz.':tr('Try 960 Hz. With a sampling rate of 1,024 Hz, it produces the same spectral magnitude as 64 Hz without noise.','Δοκίμασε 960 Hz. Με δειγματοληψία στα 1.024 Hz και χωρίς θόρυβο, το φάσμα πλάτους είναι ίδιο με αυτό των 64 Hz.'))
   rows=['time_s,sample,frequency_hz,amplitude',...samples.map((v,i)=>[i/1024,v,i<amp.length?i:'',amp[i]??''].join(','))]
-  put('foot','N = 1024   /   FFT · RADIX 2   /   RECTANGULAR WINDOW')
+  put('foot','N = 1024   /   FFT · RADIX 2   /   '+el('fftWindow').selectedOptions[0].textContent)
  }else{
   const selected=simulate(db)
   const {points,errors,ber,interval}=selected
@@ -142,11 +158,12 @@ function draw(){
 el('lang').onclick=()=>{greek=!greek;layout()}
 el('tone').onclick=()=>{q=false;layout()}
 el('qpsk').onclick=()=>{q=true;layout()}
-el('reset').onclick=()=>{values=[64,1,0.08,4];layout()}
+el('fftWindow').onchange=draw
+el('reset').onclick=()=>{el('fftWindow').value='rectangular';values=[64,1,0.08,4];layout()}
 el('save').onclick=()=>{
  const link=document.createElement('a')
  link.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}))
- link.download=q?'qpsk.csv':'spectrum.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ link.download=q?'qpsk.csv':el('fftWindow').value==='hann'?'spectrum-hann.csv':'spectrum.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
 window.onresize=draw;layout()
 </script></html>
