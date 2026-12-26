@@ -14,6 +14,10 @@ canvas{display:block;width:100%;height:193px;margin-top:12px}#tip{font-size:14px
 <header><b><span>∿</span> SignalLab</b><nav><button id="lang">Ελληνικά</button><button id="reset">Reset</button></nav></header>
 <h1 id="title"></h1><p id="subtitle"></p>
 <nav><button id="tone">Waveform & FFT</button><button id="qpsk">QPSK</button></nav>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px">
+ <small id="labs"></small>
+ <button id="aliasLab"></button><button id="leakLab"></button><button id="berLab"></button>
+</div>
 <main><aside><h2 id="params"></h2><div id="sliders"></div>
 <div id="windowControl">
  <label for="fftWindow" id="windowLabel"></label>
@@ -84,6 +88,10 @@ function layout(){
  put('lang',tr('Ελληνικά','English'));put('reset',tr('Reset','Επαναφορά'))
  put('title',q?tr('QPSK in noise','QPSK με θόρυβο'):tr('From time to frequency','Από τον χρόνο στη συχνότητα'))
  put('subtitle',q?tr('Change the bit energy to noise density ratio and watch decision errors appear.','Άλλαξε τον λόγο Eb/N₀ και παρατήρησε τα σφάλματα απόφασης.'):tr('Tune a sinusoid and see how sampling changes its spectrum.','Ρύθμισε ένα ημιτονοειδές σήμα και δες πώς η δειγματοληψία αλλάζει το φάσμα του.'))
+ put('labs',tr('Quick labs','Πειράματα'))
+ put('aliasLab',tr('Aliasing · 960 Hz','Αναδίπλωση · 960 Hz'))
+ put('leakLab',tr('Leakage · 64.5 Hz','Διαρροή · 64,5 Hz'))
+ put('berLab',tr('Zero errors · 12 dB','Μηδέν σφάλματα · 12 dB'))
  put('params',tr('Parameters','Παράμετροι'));put('tone',tr('Waveform & FFT','Σήμα και FFT'));put('save',tr('Export CSV','Εξαγωγή CSV'))
  for(const id of ['tone','qpsk']) el(id).setAttribute('aria-pressed',String((id==='qpsk')===q))
  el('windowControl').hidden=q
@@ -133,6 +141,13 @@ function draw(){
   plot('bottomPlot',0,512,0,Math.max(0.1,peak*1.1),amp.map((v,i)=>[i,v]))
   put('metric',tr('FFT peak','Κορυφή FFT')+' · '+(peak<1e-10?'∅':amp.indexOf(peak)+' Hz'))
   put('tip',f===512?tr('At 512 Hz every sample of this zero-phase sine is zero before noise.','Στα 512 Hz όλα τα δείγματα του ημιτόνου μηδενικής φάσης είναι μηδέν πριν προστεθεί θόρυβος.'):f>512?tr('Aliasing folds this tone to ','Λόγω αναδίπλωσης η συχνότητα εμφανίζεται στα ')+alias+' Hz.':tr('Try 960 Hz. With a sampling rate of 1,024 Hz, it produces the same spectral magnitude as 64 Hz without noise.','Δοκίμασε 960 Hz. Με δειγματοληψία στα 1.024 Hz και χωρίς θόρυβο, το φάσμα πλάτους είναι ίδιο με αυτό των 64 Hz.'))
+  if(f===64.5 && s===0){
+   const other=el('fftWindow').value==='hann'?'rectangular':'hann'
+   const alternate=spectrum(samples,other)
+   const number=new Intl.NumberFormat(greek?'el-GR':'en-US',{maximumSignificantDigits:5})
+   const name=type=>type==='hann'?'Hann':tr('Rectangular','Ορθογώνιο')
+   put('tip',tr('Amplitude at 70 Hz','Πλάτος στα 70 Hz')+' · '+name(el('fftWindow').value)+' '+number.format(amp[70])+' / '+name(other)+' '+number.format(alternate[70]))
+  }
   rows=['time_s,sample,frequency_hz,amplitude',...samples.map((v,i)=>[i/1024,v,i<amp.length?i:'',amp[i]??''].join(','))]
   put('foot','N = 1024   /   FFT · RADIX 2   /   '+el('fftWindow').selectedOptions[0].textContent)
  }else{
@@ -155,6 +170,15 @@ function draw(){
  }
  for(const [id,title] of [['topPlot','a'],['bottomPlot','b']])el(id).setAttribute('aria-label',el(title).textContent)
 }
+function startTone(f){
+ q=false
+ values=[f,1.5,0,values[3]]
+ el('fftWindow').value='rectangular'
+ layout()
+}
+el('aliasLab').onclick=()=>startTone(960)
+el('leakLab').onclick=()=>startTone(64.5)
+el('berLab').onclick=()=>{q=true;values[3]=12;layout()}
 el('lang').onclick=()=>{greek=!greek;layout()}
 el('tone').onclick=()=>{q=false;layout()}
 el('qpsk').onclick=()=>{q=true;layout()}

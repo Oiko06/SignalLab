@@ -6,6 +6,18 @@
 
 An offline, bilingual lab for exploring aliasing and QPSK bit errors. Open **index.html** in a browser. Switch between English and Greek without losing the experiment settings. No dependencies or network requests.
 
+## Quick labs
+
+Open the app and choose a preset below the mode buttons. Each preset uses the same calculations as the plots and CSV export.
+
+| Preset | What to check |
+| --- | --- |
+| Aliasing | Predict the FFT peak of a 960 Hz sine sampled at 1024 Hz. Reduce the frequency to 64 Hz and compare magnitudes. |
+| Leakage | At 64.5 Hz with noise off, compare both amplitudes at 70 Hz below the FFT peak readout. Switch windows to inspect the wider main lobe. |
+| Zero errors | At 12 dB, compare the zero measured error count with the positive upper confidence limit. Reduce the level to 4 dB and repeat. |
+
+The tone presets set amplitude to 1.5, turn off noise and select the rectangular window. The QPSK preset keeps your waveform settings. Reset restores the default parameters.
+
 ## Experiment 1 · Why does a 960 Hz tone appear at 64 Hz?
 
 ![A 64 Hz tone with noise and the corresponding FFT peak](fft.png)
